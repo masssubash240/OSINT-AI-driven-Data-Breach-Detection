@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OSINT Shield — LeakCheck Integrated</title>
+  <style>
+    /* ----- RESET & VARIABLES ----- */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #0a0e1a;
+      --bg2: #0d1b2a;
+      --card: #111827;
+      --border: #1e3a5f;
+      --cyan: #00d4ff;
+      --green: #00ff94;
+      --red: #ff3a5e;
+      --purple: #7b2fff;
+      --amber: #ffaa00;
+      --text: #e2e8f0;
+      --muted: #8892a4;
+      --light: #cbd5e1;
+    }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ----- LAYOUT ----- */
+    .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+    /* ----- HEADER ----- */
+    .header {
+      background: linear-gradient(135deg, var(--card), var(--bg2));
+      padding: 24px 30px;
+      border-radius: 16px;
+      margin-bottom: 24px;
+      border: 1px solid var(--cyan);
+      box-shadow: 0 0 30px rgba(0,212,255,.15);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .header-left h1 {
+      font-size: 1.9em;
+      color: var(--cyan);
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header-left p {
+      color: var(--muted);
+      font-size: .95em;
+      margin-top: 4px;
+    }
+    .header-right {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .badge-api {
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: .78em;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid;
+    }
+    .badge-ok { border-color: var(--green); color: var(--green); background: rgba(0,255,148,.07); }
+    .badge-warn { border-color: var(--amber); color: var(--amber); background: rgba(255,170,0,.07); }
+    .badge-err { border-color: var(--red); color: var(--red); background: rgba(255,58,94,.07); }
+
+    /* ----- STATS ----- */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--card);
+      padding: 20px;
+      border-radius: 12px;
+      text-align: center;
+      border-left: 4px solid var(--cyan);
+      transition: transform .2s;
+    }
+    .stat-card:hover { transform: translateY(-2px); }
+    .stat-card h3 {
+      font-size: 2.2em;
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+    .stat-card p { color: var(--muted); font-size: .85em; }
+
+    /* ----- TABS ----- */
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .nav-btn {
+      flex: 1;
+      min-width: 130px;
+      padding: 13px 16px;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: .9em;
+      font-weight: 600;
+      transition: all .25s;
+    }
+    .nav-btn:hover { border-color: var(--cyan); color: var(--cyan); transform: translateY(-1px); }
+    .nav-btn.active { background: var(--cyan); color: #001020; border-color: var(--cyan); }
+
+    /* ----- SECTIONS ----- */
+    .section { display: none; animation: fadeIn .35s ease; }
+    .section.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ----- CARDS ----- */
+    .card {
+      background: var(--card);
+      padding: 28px;
+      border-radius: 16px;
+      margin-bottom: 20px;
+      border: 1px solid var(--border);
+    }
+    .card h2 {
+      color: var(--cyan);
+      margin-bottom: 6px;
+      font-size: 1.5em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .card .sub { color: var(--muted); font-size: .88em; margin-bottom: 18px; }
+
+    /* ----- UPLOAD ZONE ----- */
+    .upload-zone {
+      border: 2px dashed var(--cyan);
+      border-radius: 12px;
+      padding: 48px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all .25s;
+      background: rgba(0,212,255,.03);
+      margin: 16px 0;
+    }
+    .upload-zone:hover, .upload-zone.dragover {
+      background: rgba(0,212,255,.08);
+      border-color: var(--green);
+    }
+    .upload-zone h3 { font-size: 1.1em; color: var(--cyan); margin-bottom: 6px; }
+    .upload-zone p { color: var(--muted); font-size: .85em; }
+
+    /* ----- INPUTS ----- */
+    .input-row {
+      display: flex;
+      gap: 10px;
+      margin: 10px 0;
+      flex-wrap: wrap;
+    }
+    input[type=text], input[type=email], input[type=tel] {
+      flex: 1;
+      padding: 13px 16px;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: .95em;
+      outline: none;
+      transition: border .2s;
+    }
+    input[type=text]:focus, input[type=email]:focus, input[type=tel]:focus {
+      border-color: var(--cyan);
+    }
+
+    /* ----- BUTTONS ----- */
+    .btn {
+      padding: 13px 26px;
+      background: var(--cyan);
+      color: #001020;
+      border: none;
+      border-radius: 8px;
+      font-size: .95em;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .25s;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 18px rgba(0,212,255,.35); }
+    .btn:disabled { opacity: .5; cursor: default; transform: none; }
+    .btn-secondary { background: var(--purple); }
+    .btn-secondary:hover { box-shadow: 0 5px 18px rgba(123,47,255,.35); }
+    .btn-red { background: var(--red); }
+    .btn-red:hover { box-shadow: 0 5px 18px rgba(255,58,94,.35); }
+    .btn-sm { padding: 7px 14px; font-size: .82em; }
+
+    /* ----- LOADING ----- */
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 20px;
+      color: var(--cyan);
+      font-style: italic;
+      animation: pulse 1.5s infinite;
+    }
+    .loading.active { display: block; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* ----- RESULT BOX ----- */
+    .result-box { display: none; margin-top: 20px; animation: slideIn .4s ease; }
+    .result-box.active { display: block; }
+    @keyframes slideIn { from{opacity:0;transform:translateX(-14px)} to{opacity:1;transform:translateX(0)} }
+
+    /* ----- RISK BADGE ----- */
+    .risk-bar {
+      padding: 18px 24px;
+      border-radius: 10px;
+      margin: 16px 0;
+      text-align: center;
+      font-size: 1.2em;
+      font-weight: 700;
+      border: 2px solid;
+    }
+    .risk-critical { background: rgba(239,68,68,.12); border-color: #ef4444; color: #ef4444; }
+    .risk-high    { background: rgba(220,38,38,.12); border-color: #dc2626; color: #dc2626; }
+    .risk-medium  { background: rgba(245,158,11,.12); border-color: #f59e0b; color: #f59e0b; }
+    .risk-low     { background: rgba(34,197,94,.12); border-color: #22c55e; color: #22c55e; }
+
+    /* ----- BREACH STYLES (LeakCheck) ----- */
+    .breach-list { margin-top: 20px; }
+    .breach-item {
+      background: #1e293b;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 15px;
+      border-left: 5px solid var(--red);
+      overflow-x: auto;
+    }
+    .breach-item table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85em;
+    }
+    .breach-item th {
+      background: #0f172a;
+      color: var(--cyan);
+      padding: 8px;
+      text-align: left;
+    }
+    .breach-item td {
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .breach-item .password {
+      font-family: monospace;
+      color: var(--amber);
+    }
+
+    /* ----- REVERSE IMAGE STYLES (TinEye like) ----- */
+    .search-summary {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      background: #1e293b;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+    .search-summary .img-preview {
+      max-width: 150px;
+      max-height: 150px;
+      border-radius: 8px;
+    }
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin: 15px 0;
+    }
+    .tab-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all .2s;
+    }
+    .tab-btn.active {
+      background: var(--cyan);
+      color: #001020;
+      border-color: var(--cyan);
+    }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .pages-grid, .similar-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 15px;
+      margin-top: 15px;
+    }
+    .page-card {
+      background: #1e293b;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      transition: transform .2s;
+    }
+    .page-card:hover { transform: translateY(-3px); }
+    .page-card a {
+      color: var(--text);
+      text-decoration: none;
+    }
+    .page-thumb {
+      width: 100%;
+      height: 120px;
+      object-fit: cover;
+      border-bottom: 1px solid var(--border);
+    }
+    .page-title {
+      padding: 8px;
+      font-size: 0.9em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .page-url {
+      padding: 0 8px 8px;
+      font-size: 0.75em;
+      color: var(--muted);
+    }
+    .similar-thumb {
+      width: 100%;
+      height: 100px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    /* ----- METRICS (for deepfake) ----- */
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+    .metric-item {
+      background: #1e293b;
+      padding: 14px;
+      border-radius: 10px;
+      text-align: center;
+    }
+    .metric-value { font-size: 1.7em; color: var(--green); font-weight: 700; }
+    .metric-label { font-size: .78em; color: var(--muted); margin-top: 3px; }
+    .progress-wrap { background: #1e293b; border-radius: 6px; height: 8px; margin: 4px 0 8px; overflow: hidden; }
+    .progress-bar { height: 100%; border-radius: 6px; transition: width .8s ease; }
+
+    /* ----- RESULT ITEM (generic) ----- */
+    .result-item {
+      margin: 12px 0;
+      padding: 16px;
+      background: #1e293b;
+      border-radius: 10px;
+      border-left: 3px solid var(--border);
+    }
+    .result-item.danger { border-left-color: var(--red); }
+    .result-item.warn   { border-left-color: var(--amber); }
+    .result-item.ok     { border-left-color: var(--green); }
+    .rl { color: var(--cyan); font-weight: 700; font-size: .88em; letter-spacing: .5px; margin-bottom: 6px; }
+
+    /* ----- PLATFORM GRID (username) ----- */
+    .platform-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .platform-item {
+      padding: 10px 14px;
+      background: #1e293b;
+      border-radius: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-left: 3px solid var(--border);
+      font-size: .88em;
+    }
+    .platform-item.found { border-left-color: var(--green); }
+    .platform-item.not-found { border-left-color: #334155; opacity: .6; }
+    .platform-item a { color: var(--green); font-weight: 700; font-size: .82em; }
+
+    /* ----- IMAGE PREVIEW ----- */
+    .img-preview { max-width: 100%; max-height: 280px; border-radius: 10px; margin: 12px 0; display: block; }
+
+    /* ----- TABLE (generic) ----- */
+    table { width: 100%; border-collapse: collapse; font-size: .88em; margin-top: 10px; }
+    th { background: #1e293b; color: var(--cyan); padding: 10px 12px; text-align: left; font-size: .8em; letter-spacing: .5px; }
+    td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    tr:hover td { background: rgba(255,255,255,.03); }
+
+    /* ----- MODAL ----- */
+    #report-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.7);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    #report-modal > div {
+      background: var(--card);
+      padding: 28px;
+      border-radius: 16px;
+      max-width: 480px;
+      width: 90%;
+      border: 1px solid var(--cyan);
+    }
+
+    /* ----- API PANEL (system) ----- */
+    .api-panel {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .api-row {
+      background: #1e293b;
+      padding: 10px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* ----- RESPONSIVE ----- */
+    @media(max-width:700px){
+      .header{flex-direction:column}
+      .nav-btn{min-width:100%}
+      .breach-item{flex-direction:column; align-items:center; text-align:center}
+      .search-summary{flex-direction:column}
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-left">
+      <h1>🛡️ OSINT SHIELD</h1>
+      <p>LeakCheck, Deepfake, Reverse Image, Username OSINT & more</p>
+    </div>
+    <div id="api-badges" class="header-right">
+      <span class="badge-api badge-warn" id="badge-leakcheck">⟳ LeakCheck</span>
+      <span class="badge-api badge-warn" id="badge-google_vision">⟳ Google Vision</span>
+      <span class="badge-api badge-warn" id="badge-imagga">⟳ Imagga</span>
+      <span class="badge-api badge-warn" id="badge-email">⟳ Email</span>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-grid">
+    <div class="stat-card"><h3 id="st-total">0</h3><p>Total Scans</p></div>
+    <div class="stat-card" style="border-color:var(--red)"><h3 id="st-high" style="color:var(--red)">0</h3><p>High / Critical</p></div>
+    <div class="stat-card" style="border-color:var(--amber)"><h3 id="st-medium" style="color:var(--amber)">0</h3><p>Medium Risk</p></div>
+    <div class="stat-card" style="border-color:var(--green)"><h3 id="st-low" style="color:var(--green)">0</h3><p>Low Risk</p></div>
+    <div class="stat-card" style="border-color:var(--purple)"><h3 id="st-storage" style="color:var(--purple)">0</h3><p>MB Storage</p></div>
+  </div>
+
+  <!-- TABS -->
+  <div class="nav-tabs">
+    <button class="nav-btn active" onclick="tab('deepfake',this)">🎭 Deepfake</button>
+    <button class="nav-btn" onclick="tab('reverse',this)">🔍 Reverse Image</button>
+    <button class="nav-btn" onclick="tab('leakcheck',this)">💀 LeakCheck</button>
+    <button class="nav-btn" onclick="tab('username',this)">👤 Username</button>
+    <button class="nav-btn" onclick="tab('metadata',this)">📋 Metadata</button>
+    <button class="nav-btn" onclick="tab('holehe',this)">📧 Holehe</button>
+    <button class="nav-btn" onclick="tab('sherlock',this)">🔎 Sherlock</button>
+    <button class="nav-btn" onclick="tab('h8mail',this)">📨 H8mail</button>
+    <button class="nav-btn" onclick="tab('scylla',this)">💾 Scylla</button>
+    <button class="nav-btn" onclick="tab('history',this)">🕐 History</button>
+    <button class="nav-btn" onclick="tab('system',this)">⚙️ System</button>
+  </div>
+
+  <!-- DEEPFAKE SECTION -->
+  <div id="s-deepfake" class="section active">
+    <div class="card">
+      <h2>🎭 Deepfake Detection</h2>
+      <p class="sub">OpenCV + Imagga AI (if configured)</p>
+      <div class="upload-zone" id="dz-df" onclick="pickFile('df-file')">
+        <h3>🎬 Drop image or video here</h3>
+        <p>JPG · PNG · WEBP · MP4 · AVI · MOV (max 32 MB)</p>
+      </div>
+      <input type="file" id="df-file" accept="image/*,video/*" style="display:none" onchange="selectFile(this,'df')">
+      <button class="btn" onclick="runDeepfake()" id="btn-df">🔍 Analyze</button>
+      <div id="df-loading" class="loading">⚙️ Scanning for manipulation…</div>
+      <div id="df-result" class="result-box"></div>
+    </div>
+  </div>
+
+  <!-- REVERSE IMAGE SECTION -->
+  <div id="s-reverse" class="section">
+    <div class="card">
+      <h2>🔍 Reverse Image Search</h2>
+      <p class="sub">Google Vision – find where this image appears online</p>
+      <div class="upload-zone" id="dz-rev" onclick="pickFile('rev-file')">
+        <h3>🌐 Upload photo to search the internet</h3>
+        <p>Best guess · matching pages · visually similar images</p>
+      </div>
+      <input type="file" id="rev-file" accept="image/*" style="display:none" onchange="selectFile(this,'rev')">
+      <button class="btn" onclick="runReverse()" id="btn-rev">🌐 Search</button>
+      <div id="rev-loading" class="loading">⚙️ Searching Google Vision…</div>
+      <div id="rev-result" class="result-box"></div>
+    </div>
+  </div>
+
+  <!-- LEAKCHECK SECTION -->
+  <div id="s-leakcheck" class="section">
+    <div class="card">
+      <h2>💀 Breach Check – Data Breach Search</h2>
+      <p class="sub">HaveIBeenPwned + XposedOrNot (Free — No API key needed)</p>
+      <div class="input-row">
+        <input type="email" id="leakcheck-email" placeholder="email@example.com" onkeydown="if(event.key==='Enter')runLeakcheck()">
+        <button class="btn" onclick="runLeakcheck()" id="btn-leakcheck">💀 Check Breaches</button>
+      </div>
+      <div id="leakcheck-loading" class="loading">⚙️ Checking breach databases…</div>
+      <div id="leakcheck-result" class="result-box"></div>
+    </div>
+  </div>
+
+  <!-- USERNAME OSINT SECTION -->
+  <div id="s-username" class="section">
+    <div class="card">
+      <h2>👤 Username OSINT</h2>
+      <p class="sub">Check 20+ platforms for username presence</p>
+      <div class="input-row">
+        <input type="text" id="uname-input" placeholder="username" onkeydown="if(event.key==='Enter')runUsername()">
+        <button class="btn" onclick="runUsername()" id="btn-uname">🌐 Search</button>
+      </div>
+      <div id="uname-loading" class="loading">⚙️ Scanning platforms…</div>
+      <div id="uname-result" class="result-box"></div>
+    </div>
+  </div>
+
+  <!-- METADATA SECTION -->
+  <div id="s-metadata" class="section">
+    <div class="card">
+      <h2>📋 Metadata Extractor</h2>
+      <p class="sub">EXIF · GPS · camera model · timestamps</p>
+      <div class="upload-zone" id="dz-meta" onclick="pickFile('meta-file')">
+        <h3>🗂️ Upload image to extract metadata</h3>
+        <p>GPS, device, author, etc.</p>
+      </div>
+      <input type="file" id="meta-file" accept="image/*" style="display:none" onchange="selectFile(this,'meta')">
+      <button class="btn" onclick="runMetadata()" id="btn-meta">🔬 Extract</button>
+      <div id="meta-loading" class="loading">⚙️ Extracting…</div>
+      <div id="meta-result" class="result-box"></div>
+    </div>
+  </div>
+
+  <!-- HOLEHE SECTION -->
+  <div id="s-holehe" class="section">
+    <div class="card">
+      <h2>📧 Holehe – Email Registration Discovery</h2>
+      <p class="sub">Find which websites an email is registered on</p>
+      <div class="input-row">
+        <input type="email" id="holehe-email" placeholder="email@example.com" onkeydown="if(event.key==='Enter')runHolehe()">
+        <button class="btn" onclick="runHolehe()" id="btn-holehe">🔍 Check</button>
+      </div>
+      <div id="holehe-loading" class="loading">⚙️ Running Holehe…</div>
+      <div id="holehe-result" class="result-box"></div>
+    </div>
+  </div>
+
+  <!-- SHERLOCK SECTION -->
+  <div id="s-sherlock" class="section">
+    <div class="card">
+      <h2>🔎 Sherlock – Username Search</h2>
+      <p class="sub">Find username across 300+ social networks</p>
+      <div class="input-row">
+        <input type="text" id="sherlock-username" placeholder="username" onkeydown="if(event.key==='Enter')runSherlock()">
+        <button class="btn" onclick="runSherlock()" id="btn-sherlock">🔍 Search</button>
+      </div>
+      <div id="sherlock-loading" class="loading">⚙️ Running Sherlock…</div>
+      <div id="sherlock-result" class="result-box"></div>
+    </div>
+  </div>
+
+  <!-- H8MAIL SECTION -->
+  <div id="s-h8mail" class="section">
+    <div class="card">
+      <h2>📨 H8mail – Email Breach Search</h2>
+      <p class="sub">Check email against breach databases</p>
+      <div class="input-row">
+        <input type="email" id="h8mail-email" placeholder="email@example.com" onkeydown="if(event.key==='Enter')runH8mail()">
+        <button class="btn" onclick="runH8mail()" id="btn-h8mail">🔍 Check</button>
+      </div>
+      <div id="h8mail-loading" class="loading">⚙️ Running H8mail…</div>
+      <div id="h8mail-result" class="result-box"></div>
+    </div>
+  </div>
+
+  <!-- SCYLLA SECTION -->
+  <div id="s-scylla" class="section">
+    <div class="card">
+      <h2>💾 Scylla – Leak Database Search</h2>
+      <p class="sub">Query leaked credentials database</p>
+      <div class="input-row">
+        <input type="text" id="scylla-query" placeholder="email, username, or domain" onkeydown="if(event.key==='Enter')runScylla()">
+        <button class="btn" onclick="runScylla()" id="btn-scylla">🔍 Search</button>
+      </div>
+      <div id="scylla-loading" class="loading">⚙️ Querying Scylla…</div>
+      <div id="scylla-result" class="result-box"></div>
+    </div>
+  </div>
+
+  <!-- HISTORY SECTION -->
+  <div id="s-history" class="section">
+    <div class="card">
+      <h2>🕐 Scan History</h2>
+      <p class="sub">All previous scans</p>
+      <button class="btn btn-sm" onclick="loadHistory()">↻ Refresh</button>
+      <div id="history-result"></div>
+    </div>
+  </div>
+
+  <!-- SYSTEM SECTION -->
+  <div id="s-system" class="section">
+    <div class="card">
+      <h2>⚙️ System Status</h2>
+      <p class="sub">API connections & logs</p>
+      <div id="system-panel"></div>
+    </div>
+    <div class="card">
+      <h2>📜 Live Logs</h2>
+      <button class="btn btn-sm" onclick="loadLogs()">↻ Refresh</button>
+      <button class="btn btn-sm btn-secondary" onclick="startAutoLog()">▶ Auto</button>
+      <div id="logs-panel" style="max-height:400px; overflow-y:auto; background:#0f172a; padding:10px; border-radius:8px; margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- REPORT MODAL -->
+  <div id="report-modal">
+    <div>
+      <h3 style="color:var(--cyan);margin-bottom:14px">📧 Send Report</h3>
+      <p style="color:var(--muted);font-size:.88em;margin-bottom:12px">Scan ID: <strong id="modal-scan-id"></strong></p>
+      <input type="email" id="modal-email" placeholder="recipient@email.com" style="width:100%;margin-bottom:12px;padding:10px;">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn" onclick="submitReport()">📨 Send</button>
+        <button class="btn btn-secondary" onclick="downloadReport()">⬇ PDF</button>
+        <button class="btn btn-red" onclick="closeModal()">✕ Close</button>
+      </div>
+      <div id="modal-msg" style="margin-top:10px;font-size:.85em;"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ------------------------------------------------------------
+  // GLOBAL STATE
+  // ------------------------------------------------------------
+  const files = {};
+  let activeScanId = null;
+  let autoLogTimer = null;
+
+  // ------------------------------------------------------------
+  // TAB HANDLING
+  // ------------------------------------------------------------
+  function tab(id, btn) {
+    document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+    document.getElementById('s-' + id).classList.add('active');
+    btn.classList.add('active');
+    if (id === 'history') loadHistory();
+    if (id === 'system') { loadSystemStatus(); loadLogs(); }
+  }
+
+  // ------------------------------------------------------------
+  // FILE UPLOAD HELPERS
+  // ------------------------------------------------------------
+  function pickFile(id) { document.getElementById(id).click(); }
+
+  function selectFile(input, prefix) {
+    if (!input.files || !input.files[0]) return;
+    files[prefix] = input.files[0];
+    const f = input.files[0];
+    const mb = (f.size / 1024 / 1024).toFixed(2);
+    document.getElementById('dz-' + prefix).innerHTML =
+      `<h3>✅ ${f.name}</h3><p>${mb} MB · ${f.type || 'unknown'}</p>`;
+  }
+
+  function setupDrop(prefix) {
+    const zone = document.getElementById('dz-' + prefix);
+    if (!zone) return;
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+    zone.addEventListener('drop', e => {
+      e.preventDefault(); zone.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        files[prefix] = e.dataTransfer.files[0];
+        const f = e.dataTransfer.files[0];
+        zone.innerHTML = `<h3>✅ ${f.name}</h3><p>${(f.size / 1024 / 1024).toFixed(2)} MB</p>`;
+      }
+    });
+  }
+  ['df', 'rev', 'meta'].forEach(setupDrop);
+
+  // ------------------------------------------------------------
+  // STATS & API BADGES
+  // ------------------------------------------------------------
+  async function loadStats() {
+    try {
+      const d = await apiFetch('/api/system/stats');
+      document.getElementById('st-total').textContent = d.scans.total;
+      document.getElementById('st-high').textContent = d.scans.high;
+      document.getElementById('st-medium').textContent = d.scans.medium;
+      document.getElementById('st-low').textContent = d.scans.low;
+      document.getElementById('st-storage').textContent = d.storage_mb;
+
+      const aps = d.api_status || {};
+      setBadge('badge-leakcheck', aps.leakcheck, 'LeakCheck');
+      setBadge('badge-google_vision', aps.google_vision, 'Google Vision');
+      setBadge('badge-imagga', aps.imagga, 'Imagga');
+      setBadge('badge-email', aps.email, 'Email');
+    } catch (e) { console.error('Stats error:', e); }
+  }
+
+  function setBadge(id, status, label) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const ok = status === 'connected';
+    const warn = status && status.startsWith('not_configured');
+    el.className = 'badge-api ' + (ok ? 'badge-ok' : warn ? 'badge-warn' : 'badge-err');
+    el.textContent = (ok ? '✅ ' : warn ? '⚠️ ' : '❌ ') + label;
+  }
+
+  // ------------------------------------------------------------
+  // API HELPER
+  // ------------------------------------------------------------
+  async function apiFetch(url, opts = {}) {
+    const r = await fetch(url, opts);
+    if (!r.ok) {
+      const e = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+      throw new Error(e.error || `HTTP ${r.status}`);
+    }
+    return r.json();
+  }
+
+  function setLoading(id, active) {
+    const loadEl = document.getElementById(id + '-loading');
+    if (loadEl) loadEl.classList.toggle('active', active);
+    // Support both btn-{id} and btn-{id} patterns
+    const btn = document.getElementById('btn-' + id);
+    if (btn) btn.disabled = active;
+  }
+
+  // ------------------------------------------------------------
+  // RISK HELPERS
+  // ------------------------------------------------------------
+  function riskClass(r) { return 'risk-' + (r || '').toLowerCase(); }
+  function riskBadge(r) {
+    const cls = {CRITICAL:'badge-critical',HIGH:'badge-high',MEDIUM:'badge-medium',LOW:'badge-low'}[r]||'badge-info';
+    return `<span class="badge ${cls}">${r||'?'}</span>`;
+  }
+  function progressColor(v) {
+    if (v > 80) return '#ef4444'; if (v > 60) return '#f59e0b'; if (v > 40) return '#00d4ff'; return '#22c55e';
+  }
+
+  // ------------------------------------------------------------
+  // REPORT MODAL
+  // ------------------------------------------------------------
+  function openModal(scanId) {
+    activeScanId = scanId;
+    document.getElementById('modal-scan-id').textContent = scanId;
+    document.getElementById('modal-email').value = '';
+    document.getElementById('modal-msg').textContent = '';
+    document.getElementById('report-modal').style.display = 'flex';
+  }
+  function closeModal() { document.getElementById('report-modal').style.display = 'none'; }
+
+  async function submitReport() {
+    const email = document.getElementById('modal-email').value.trim();
+    const msg = document.getElementById('modal-msg');
+    msg.textContent = 'Sending…';
+    try {
+      const d = await apiFetch('/api/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scan_id: activeScanId, email })
+      });
+      msg.style.color = d.email_sent ? 'var(--green)' : 'var(--amber)';
+      msg.textContent = d.email_sent ? '✅ Email sent!' : '⚠️ Report created but email not sent (check ALERT_EMAIL)';
+    } catch (e) { msg.style.color = 'var(--red)'; msg.textContent = '❌ ' + e.message; }
+  }
+
+  function downloadReport() {
+    if (!activeScanId) return;
+    window.open('/api/report/download/' + activeScanId, '_blank');
+  }
+
+  // ------------------------------------------------------------
+  // DEEPFAKE
+  // ------------------------------------------------------------
+  async function runDeepfake() {
+    if (!files.df) { alert('Please select a file first'); return; }
+    setLoading('df', true);
+    document.getElementById('df-result').classList.remove('active');
+    try {
+      const fd = new FormData(); fd.append('file', files.df);
+      const d = await apiFetch('/api/deepfake', { method: 'POST', body: fd });
+      renderDeepfake(d);
+    } catch (e) { alert('❌ ' + e.message); } finally { setLoading('df', false); loadStats(); }
+  }
+
+  function renderDeepfake(d) {
+    const box = document.getElementById('df-result');
+    box.classList.add('active');
+    let h = `<div class="risk-bar ${riskClass(d.risk_level)}">${d.verdict} — Score: ${d.deepfake_score}%</div>`;
+    if (d.image_b64) h += `<img class="img-preview" src="data:image/jpeg;base64,${d.image_b64}">`;
+    h += `<div class="metric-grid">`;
+    for (const [k,v] of Object.entries(d.metrics||{})) {
+      h += `<div class="metric-item"><div class="metric-value" style="color:${progressColor(v)}">${v}%</div><div class="metric-label">${k.replace(/_/g,' ')}</div><div class="progress-wrap"><div class="progress-bar" style="width:${v}%;background:${progressColor(v)}"></div></div></div>`;
+    }
+    h += `</div>`;
+    h += `<div class="result-item ${d.deepfake_score>55?'danger':'ok'}"><div class="rl">Face Detection</div><p>Faces: ${d.face_count||0} | Type: ${d.type}</p></div>`;
+    // Gemini AI Analysis
+    if (d.ai_analysis) {
+      const a = d.ai_analysis;
+      h += `<div class="result-item ${d.deepfake_score > 55 ? 'danger' : 'ok'}">
+        <div class="rl">🤖 Gemini AI Analysis <span style="font-size:.75em;color:var(--muted)">(${d.confidence || ''} confidence)</span></div>`;
+      if (d.indicators && d.indicators.length) {
+        h += `<p style="margin:8px 0;color:var(--amber)"><strong>⚠️ Indicators:</strong></p><ul style="margin-left:16px">`;
+        d.indicators.forEach(i => h += `<li style="color:var(--text);margin:3px 0">${i}</li>`);
+        h += `</ul>`;
+      }
+      h += `<table style="margin-top:10px">`;
+      const labels = {
+        face_manipulation: '👤 Face Manipulation',
+        lighting_consistency: '💡 Lighting',
+        background_artifacts: '🖼️ Background',
+        skin_texture: '🎭 Skin/Texture',
+        edge_blending: '✂️ Edge Blending',
+        overall_assessment: '📋 Overall'
+      };
+      for (const [k, label] of Object.entries(labels)) {
+        if (a[k]) h += `<tr><td style="color:var(--cyan);width:160px">${label}</td><td>${a[k]}</td></tr>`;
+      }
+      h += `</table></div>`;
+    }
+
+    // Imagga Tags
+    if (d.imagga) {
+      const im = d.imagga;
+      if (im.api_status === 'connected' && im.tags && im.tags.length > 0) {
+        h += `<div class="result-item"><div class="rl">🏷️ AI Tags (Imagga)</div>`;
+        im.tags.forEach(t => h += `<span style="display:inline-block;margin:3px;padding:4px 10px;background:#1e293b;border-radius:20px;font-size:.82em;color:var(--cyan)">${t.tag} <strong>${t.confidence}%</strong></span>`);
+        if (im.face_count !== undefined) h += `<p style="margin-top:8px;color:var(--muted)">Faces detected: ${im.face_count}</p>`;
+        h += `</div>`;
+      } else if (im.api_status === 'not_configured') {
+        h += `<div class="result-item warn"><div class="rl">⚠️ Imagga</div><p>Set IMAGGA_API_KEY and IMAGGA_SECRET in .env for AI tag analysis</p></div>`;
+      } else if (im.api_status === 'error') {
+        h += `<div class="result-item warn"><div class="rl">⚠️ Imagga Error</div><p>${im.error}</p></div>`;
+      }
+    }
+    h += reportBtn(d.scan_id);
+    box.innerHTML = h;
+  }
+
+  // ------------------------------------------------------------
+  // REVERSE IMAGE
+  // ------------------------------------------------------------
+  async function runReverse() {
+    if (!files.rev) { alert('Please select an image'); return; }
+    setLoading('rev', true);
+    document.getElementById('rev-result').classList.remove('active');
+    try {
+      const fd = new FormData(); fd.append('file', files.rev);
+      const d = await apiFetch('/api/reverse-image', { method: 'POST', body: fd });
+      renderReverse(d);
+    } catch (e) { alert('❌ ' + e.message); } finally { setLoading('rev', false); loadStats(); }
+  }
+
+  function renderReverse(d) {
+    const box = document.getElementById('rev-result');
+    box.classList.add('active');
+    let html = `<div class="search-summary">`;
+    if (d.image_b64) html += `<img src="data:image/jpeg;base64,${d.image_b64}" class="img-preview">`;
+    html += `<div><p><strong>Best guess:</strong> ${d.best_guess_labels.join(', ') || 'N/A'}</p>`;
+    html += `<p><strong>Total matches:</strong> ${d.total_results}</p></div></div>`;
+
+    html += `<div class="tabs">`;
+    html += `<button class="tab-btn active" onclick="showTab('pages')">Pages (${d.pages_with_matching.length})</button>`;
+    html += `<button class="tab-btn" onclick="showTab('similar')">Similar (${d.visually_similar_images.length})</button>`;
+    if (d.full_matching_images?.length) html += `<button class="tab-btn" onclick="showTab('full')">Full (${d.full_matching_images.length})</button>`;
+    html += `</div>`;
+
+    html += `<div id="pages-tab" class="tab-content active"><div class="pages-grid">`;
+    d.pages_with_matching.slice(0,30).forEach(p => {
+      let host = 'unknown';
+      try { host = new URL(p.url).hostname; } catch (e) {}
+      html += `<div class="page-card"><a href="${p.url}" target="_blank"><img src="${p.thumbnail || 'https://via.placeholder.com/180x120?text=No+Image'}" class="page-thumb" onerror="this.src='https://via.placeholder.com/180x120?text=Error'"><div class="page-title">${p.title.substring(0,60)}</div><div class="page-url">${host}</div></a></div>`;
+    });
+    html += `</div></div>`;
+
+    html += `<div id="similar-tab" class="tab-content"><div class="similar-grid">`;
+    d.visually_similar_images.slice(0,30).forEach(img => {
+      html += `<img src="${img.url}" class="similar-thumb" onerror="this.style.display='none'">`;
+    });
+    html += `</div></div>`;
+
+    if (d.full_matching_images?.length) {
+      html += `<div id="full-tab" class="tab-content"><div class="similar-grid">`;
+      d.full_matching_images.slice(0,30).forEach(img => {
+        html += `<img src="${img.url}" class="similar-thumb" onerror="this.style.display='none'">`;
+      });
+      html += `</div></div>`;
+    }
+
+    html += reportBtn(d.scan_id);
+    box.innerHTML = html;
+  }
+
+  window.showTab = function(tabName) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+    document.getElementById(tabName + '-tab').classList.add('active');
+    event.target.classList.add('active');
+  };
+
+  // ------------------------------------------------------------
+  // LEAKCHECK
+  // ------------------------------------------------------------
+  async function runLeakcheck() {
+    const email = document.getElementById('leakcheck-email').value.trim();
+    if (!email) { alert('Enter an email'); return; }
+    setLoading('leakcheck', true);
+    document.getElementById('leakcheck-result').classList.remove('active');
+    try {
+      const d = await apiFetch('/api/leakcheck', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      renderLeakcheck(d);
+    } catch (e) { alert('❌ ' + e.message); } finally { setLoading('leakcheck', false); loadStats(); }
+  }
+
+  function renderLeakcheck(d) {
+    const box = document.getElementById('leakcheck-result');
+    box.classList.add('active');
+    let html = `<div class="risk-bar ${riskClass(d.risk_level)}">Found ${d.found} record(s) from LeakCheck.io</div>`;
+
+    if (d.found > 0) {
+      html += '<div class="breach-list">';
+      d.results.forEach(entry => {
+        html += `<div class="breach-item"><table>`;
+        for (const [key, value] of Object.entries(entry)) {
+          let val = value;
+          if (key.toLowerCase().includes('pass')) {
+            val = `<span class="password">${value}</span>`;
+          }
+          html += `<tr><th>${key}</th><td>${val}</td></tr>`;
+        }
+        html += `</table></div>`;
+      });
+      html += '</div>';
+    } else {
+      html += '<div class="result-item ok"><div class="rl">✅ No breaches found</div></div>';
+    }
+
+    html += reportBtn(d.scan_id);
+    box.innerHTML = html;
+  }
+
+  // ------------------------------------------------------------
+  // USERNAME OSINT
+  // ------------------------------------------------------------
+  async function runUsername() {
+    const u = document.getElementById('uname-input').value.trim();
+    if (!u) { alert('Enter username'); return; }
+    setLoading('uname', true);
+    document.getElementById('uname-result').classList.remove('active');
+    try {
+      const d = await apiFetch('/api/username', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: u })
+      });
+      renderUsername(d);
+    } catch (e) { alert('❌ ' + e.message); } finally { setLoading('uname', false); loadStats(); }
+  }
+
+  function renderUsername(d) {
+    const box = document.getElementById('uname-result');
+    box.classList.add('active');
+    let h = `<div class="risk-bar ${riskClass(d.risk_level)}">Footprint: ${d.digital_footprint}</div>`;
+    h += `<div class="result-item ok"><div class="rl">✅ Found (${d.found.length})</div><div class="platform-grid">`;
+    d.found.forEach(p => h += `<div class="platform-item found"><span>${p.icon} ${p.platform}</span><a href="${p.url}" target="_blank">Open</a></div>`);
+    h += `</div></div><div class="result-item"><div class="rl">❌ Not Found (${d.not_found.length})</div><div class="platform-grid">`;
+    d.not_found.forEach(p => h += `<div class="platform-item not-found"><span>${p.icon} ${p.platform}</span><span style="color:var(--muted)">${p.status}</span></div>`);
+    h += `</div></div>`;
+    h += reportBtn(d.scan_id);
+    box.innerHTML = h;
+  }
+
+  // ------------------------------------------------------------
+  // METADATA
+  // ------------------------------------------------------------
+  async function runMetadata() {
+    if (!files.meta) { alert('Select an image'); return; }
+    setLoading('meta', true);
+    document.getElementById('meta-result').classList.remove('active');
+    try {
+      const fd = new FormData(); fd.append('file', files.meta);
+      const d = await apiFetch('/api/metadata', { method: 'POST', body: fd });
+      renderMetadata(d);
+    } catch (e) { alert('❌ ' + e.message); } finally { setLoading('meta', false); loadStats(); }
+  }
+
+  function renderMetadata(d) {
+    const box = document.getElementById('meta-result');
+    box.classList.add('active');
+    let h = `<div class="risk-bar ${riskClass(d.risk_level)}">Risk: ${d.risk_level}</div>`;
+    if (d.image_b64) h += `<img class="img-preview" src="data:image/jpeg;base64,${d.image_b64}">`;
+    if (d.risk_flags.length) {
+      h += `<div class="result-item danger"><div class="rl">🚩 Risk Flags</div><ul>${d.risk_flags.map(f=>`<li>${f}</li>`).join('')}</ul></div>`;
+    }
+    if (d.gps) {
+      h += `<div class="result-item danger"><div class="rl">📍 GPS</div><p>Lat: ${d.gps.latitude}, Lon: ${d.gps.longitude}</p><a href="${d.gps.maps_url}" target="_blank" class="btn btn-sm">🗺️ Map</a></div>`;
+    }
+    h += `<div class="result-item"><div class="rl">📊 EXIF</div><table>`;
+    for (const [k,v] of Object.entries(d.exif)) {
+      h += `<tr><td style="color:var(--cyan)">${k}</td><td>${v}</td></tr>`;
+    }
+    h += `</table></div>`;
+    h += reportBtn(d.scan_id);
+    box.innerHTML = h;
+  }
+
+  // ------------------------------------------------------------
+  // HOLEHE
+  // ------------------------------------------------------------
+  async function runHolehe() {
+    const email = document.getElementById('holehe-email').value.trim();
+    if (!email) { alert('Enter an email'); return; }
+    setLoading('holehe', true);
+    document.getElementById('holehe-result').classList.remove('active');
+    try {
+      const d = await apiFetch('/api/holehe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      renderHolehe(d);
+    } catch (e) { alert('❌ ' + e.message); } finally { setLoading('holehe', false); loadStats(); }
+  }
+
+  function renderHolehe(d) {
+    const box = document.getElementById('holehe-result');
+    box.classList.add('active');
+    let html = `<div class="risk-bar ${riskClass(d.risk_level)}">Found on ${d.count} sites</div>`;
+    if (d.count > 0) {
+      html += '<div class="result-item"><div class="rl">📌 Registered Websites</div><table><tr><th>Site</th><th>Method</th><th>Note</th></tr>';
+      d.found.forEach(site => {
+        html += `<tr><td><a href="${site.website}" target="_blank">${site.name}</a></td><td>${site.method}</td><td>${site.note || ''}</td></tr>`;
+      });
+      html += '</table></div>';
+    } else {
+      html += '<div class="result-item ok"><div class="rl">✅ No accounts found</div></div>';
+    }
+    html += reportBtn(d.scan_id);
+    box.innerHTML = html;
+  }
+
+  // ------------------------------------------------------------
+  // SHERLOCK
+  // ------------------------------------------------------------
+  async function runSherlock() {
+    const username = document.getElementById('sherlock-username').value.trim();
+    if (!username) { alert('Enter a username'); return; }
+    setLoading('sherlock', true);
+    document.getElementById('sherlock-result').classList.remove('active');
+    try {
+      const d = await apiFetch('/api/sherlock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username })
+      });
+      renderSherlock(d);
+    } catch (e) { alert('❌ ' + e.message); } finally { setLoading('sherlock', false); loadStats(); }
+  }
+
+  function renderSherlock(d) {
+    const box = document.getElementById('sherlock-result');
+    box.classList.add('active');
+    let html = `<div class="risk-bar ${riskClass(d.risk_level)}">Found on ${d.count} platforms</div>`;
+    if (d.count > 0) {
+      html += '<div class="platform-grid">';
+      d.found.forEach(site => {
+        html += `<div class="platform-item found"><span>${site.site}</span><a href="${site.url}" target="_blank">Open</a></div>`;
+      });
+      html += '</div>';
+    } else {
+      html += '<div class="result-item ok"><div class="rl">✅ No profiles found</div></div>';
+    }
+    html += reportBtn(d.scan_id);
+    box.innerHTML = html;
+  }
+
+  // ------------------------------------------------------------
+  // H8MAIL
+  // ------------------------------------------------------------
+  async function runH8mail() {
+    const email = document.getElementById('h8mail-email').value.trim();
+    if (!email) { alert('Enter an email'); return; }
+    setLoading('h8mail', true);
+    document.getElementById('h8mail-result').classList.remove('active');
+    try {
+      const d = await apiFetch('/api/h8mail', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      renderH8mail(d);
+    } catch (e) { alert('❌ ' + e.message); } finally { setLoading('h8mail', false); loadStats(); }
+  }
+
+  function renderH8mail(d) {
+    const box = document.getElementById('h8mail-result');
+    box.classList.add('active');
+    let html = `<div class="risk-bar ${riskClass(d.risk_level)}">${d.count} breach(es) found</div>`;
+    if (d.count > 0) {
+      html += '<div class="result-item danger"><div class="rl">💀 Breaches</div><table><tr><th>Source</th><th>Date</th><th>Password (truncated)</th></tr>';
+      d.breaches.forEach(b => {
+        html += `<tr><td>${b.source}</td><td>${b.date}</td><td>${b.password}</td></tr>`;
+      });
+      html += '</table></div>';
+    } else {
+      html += '<div class="result-item ok"><div class="rl">🟢 No breaches found</div></div>';
+    }
+    html += reportBtn(d.scan_id);
+    box.innerHTML = html;
+  }
+
+  // ------------------------------------------------------------
+  // SCYLLA
+  // ------------------------------------------------------------
+  async function runScylla() {
+    const query = document.getElementById('scylla-query').value.trim();
+    if (!query) { alert('Enter a query'); return; }
+    setLoading('scylla', true);
+    document.getElementById('scylla-result').classList.remove('active');
+    try {
+      const d = await apiFetch('/api/scylla', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query })
+      });
+      renderScylla(d);
+    } catch (e) { alert('❌ ' + e.message); } finally { setLoading('scylla', false); loadStats(); }
+  }
+
+  function renderScylla(d) {
+    const box = document.getElementById('scylla-result');
+    box.classList.add('active');
+    let html = `<div class="risk-bar">Scylla Results</div>`;
+    if (d.results && !d.results.error) {
+      html += '<pre>' + JSON.stringify(d.results, null, 2) + '</pre>';
+    } else {
+      html += `<div class="result-item warn"><div class="rl">⚠️ Error</div><p>${d.results?.error || 'Unknown error'}</p></div>`;
+    }
+    html += reportBtn(d.scan_id);
+    box.innerHTML = html;
+  }
+
+  // ------------------------------------------------------------
+  // HISTORY
+  // ------------------------------------------------------------
+  async function loadHistory() {
+    const box = document.getElementById('history-result');
+    box.innerHTML = '<p style="color:var(--muted)">Loading…</p>';
+    try {
+      const data = await apiFetch('/api/history?limit=50');
+      if (!data.length) { box.innerHTML = '<p style="color:var(--muted)">No scans yet.</p>'; return; }
+      let h = '<table><tr><th>ID</th><th>Type</th><th>Input</th><th>Score</th><th>Risk</th><th>Time</th><th>Report</th></tr>';
+      data.forEach(s => {
+        h += `<tr><td>#${s.id}</td><td>${s.type}</td><td>${s.input}</td><td>${s.score}</td><td>${riskBadge(s.risk)}</td><td>${s.time}</td><td><button class="btn btn-sm" onclick="openModal(${s.id})">📧</button><a href="/api/report/download/${s.id}" target="_blank"><button class="btn btn-sm btn-secondary" style="margin-left:4px">⬇</button></a></td></tr>`;
+      });
+      h += '</table>';
+      box.innerHTML = h;
+    } catch (e) { box.innerHTML = `<p style="color:var(--red)">Error: ${e.message}</p>`; }
+  }
+
+  // ------------------------------------------------------------
+  // SYSTEM
+  // ------------------------------------------------------------
+  async function loadSystemStatus() {
+    const panel = document.getElementById('system-panel');
+    try {
+      const d = await apiFetch('/api/system/stats');
+      const aps = d.api_status || {};
+      let h = '<div class="api-panel">';
+      for (const [name, status] of Object.entries(aps)) {
+        const ok = status === 'connected';
+        const warn = status && status.startsWith('not_configured');
+        const icon = ok ? '✅' : warn ? '⚠️' : '❌';
+        h += `<div class="api-row"><span>${name}</span><span>${icon} ${status}</span></div>`;
+      }
+      h += '</div>';
+      panel.innerHTML = h;
+    } catch (e) { panel.innerHTML = `<p style="color:var(--red)">${e.message}</p>`; }
+  }
+
+  async function loadLogs() {
+    const panel = document.getElementById('logs-panel');
+    try {
+      const d = await apiFetch('/api/system/logs?limit=80');
+      const colMap = {INFO:'var(--cyan)',WARN:'var(--amber)',ERROR:'var(--red)',DEBUG:'var(--muted)'};
+      let h = '';
+      d.logs.forEach(l => {
+        const col = colMap[l.level] || 'var(--text)';
+        h += `<div style="padding:2px 0;border-bottom:1px solid var(--border);font-family:monospace;"><span style="color:var(--muted)">${l.time}</span> <span style="color:${col}">[${l.level}]</span> ${l.msg}</div>`;
+      });
+      panel.innerHTML = h;
+    } catch (e) { panel.innerHTML = `<p style="color:var(--red)">Error loading logs</p>`; }
+  }
+
+  function startAutoLog() {
+    if (autoLogTimer) { clearInterval(autoLogTimer); autoLogTimer = null; return; }
+    autoLogTimer = setInterval(loadLogs, 3000);
+  }
+
+  // ------------------------------------------------------------
+  // REPORT BUTTON HELPER
+  // ------------------------------------------------------------
+  function reportBtn(scanId) {
+    if (!scanId) return '';
+    return `<div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-sm btn-secondary" onclick="openModal(${scanId})">📧 Email Report</button><a href="/api/report/download/${scanId}" target="_blank"><button class="btn btn-sm" style="background:var(--purple)">⬇ Download PDF</button></a></div>`;
+  }
+
+  // ------------------------------------------------------------
+  // INIT
+  // ------------------------------------------------------------
+  document.addEventListener('DOMContentLoaded', () => {
+    loadStats();
+    setInterval(loadStats, 30000);
+  });
+</script>
+</body>
+</html>
